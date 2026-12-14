@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ঋণ হিসাব</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#687386;--brand:#2563eb;--line:#e6eaf1;--green:#13845b;--red:#d14343}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif}
+header{background:#142b55;color:#fff;padding:22px max(18px,calc((100% - 1100px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{font-size:22px;margin:0}header p{margin:4px 0 0;color:#d4def2;font-size:13px}
+main{max-width:1100px;margin:22px auto;padding:0 16px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+button,.tab{border:0;border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer}.tab{background:#e8edf7;color:#33415d}.tab.active{background:var(--brand);color:white}
+button.primary{background:var(--brand);color:white}button.secondary{background:#e8edf7;color:#263550}button.danger{background:#fff0f0;color:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 3px 12px #1c31500a}
+.metric{font-size:23px;font-weight:750;margin-top:8px}.muted{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel h2{font-size:17px;margin:0 0 14px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:11px}label{font-size:13px;color:#4b566b;display:block}input,select,textarea{width:100%;padding:10px;border:1px solid #d9dfeb;border-radius:9px;margin-top:5px;font:inherit;background:white;color:var(--ink)}textarea{grid-column:1/-1;min-height:65px}
+form button{grid-column:1/-1} .full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600;background:#fafbfe}
+.table-wrap{overflow:auto}.empty{text-align:center;color:var(--muted);padding:22px}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.small{padding:6px 9px;font-size:12px}
+.hidden{display:none!important}.positive{color:var(--green);font-weight:650}.negative{color:var(--red);font-weight:650}
+.note{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.6}
+@media(max-width:760px){.cards{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}main{margin:14px auto}header{padding:18px}form{grid-template-columns:1fr}textarea,form button{grid-column:auto}table{min-width:650px}}
+</style>
+</head>
+<body>
+<header><div><h1>📒 ঋণ হিসাব</h1><p>আপনার ধার দেওয়া ও নেওয়া টাকার সহজ হিসাব</p></div><button class="secondary" onclick="exportData()">ডেটা ব্যাকআপ</button></header>
+<main>
+<nav class="tabs">
+<button class="tab active" data-tab="dashboard">ড্যাশবোর্ড</button>
+<button class="tab" data-tab="loans">ঋণের তালিকা</button>
+<button class="tab" data-tab="transactions">লেনদেন</button>
+<button class="tab" data-tab="addloan">নতুন ঋণ যোগ</button>
+<button class="tab" data-tab="addtxn">লেনদেন যোগ</button>
+</nav>
+<section id="dashboard">
+<div class="cards">
+<div class="card"><div class="muted">অন্যের কাছে আমার পাওনা</div><div class="metric" id="lentTotal">৳০</div></div>
+<div class="card"><div class="muted">আমার মোট দেনা</div><div class="metric" id="borrowTotal">৳০</div></div>
+<div class="card"><div class="muted">আমি মোট আদায় করেছি</div><div class="metric" id="receivedTotal">৳০</div></div>
+<div class="card"><div class="muted">আমি মোট পরিশোধ করেছি</div><div class="metric" id="paidTotal">৳০</div></div>
+</div>
+<div class="grid">
+<div class="panel"><h2>সাম্প্রতিক ঋণ</h2><div id="recentLoans"></div></div>
+<div class="panel"><h2>সাম্প্রতিক লেনদেন</h2><div id="recentTxns"></div></div>
+</div>
+</section>
+<section id="loans" class="hidden"><div class="panel"><h2>সব ঋণের হিসাব</h2><div class="table-wrap" id="loanTable"></div></div></section>
+<section id="transactions" class="hidden"><div class="panel"><h2>সব লেনদেন</h2><div class="table-wrap" id="txnTable"></div></div></section>
+<section id="addloan" class="hidden"><div class="panel"><h2>নতুন ঋণ যোগ করুন</h2>
+<form id="loanForm">
+<label>ঋণের ধরন<select name="type"><option value="lend">আমি টাকা দিয়েছি (পাওনা)</option><option value="borrow">আমি টাকা নিয়েছি (দেনা)</option></select></label>
+<label>ব্যক্তির নাম<input name="person" required placeholder="নাম লিখুন"></label>
+<label>মোবাইল নম্বর<input name="phone" placeholder="01XXXXXXXXX"></label>
+<label>মূল টাকা (৳)<input name="amount" type="number" min="1" step="0.01" required></label>
+<label>সুদের হার (%)<input name="rate" type="number" min="0" step="0.01" value="0"></label>
+<label>শুরুর তারিখ<input name="date" type="date"></label>
+<label class="full">নোট<textarea name="note" placeholder="প্রয়োজনীয় তথ্য"></textarea></label>
+<button class="primary" type="submit">ঋণ সংরক্ষণ করুন</button>
+</form></div></section>
+<section id="addtxn" class="hidden"><div class="panel"><h2>নতুন লেনদেন যোগ করুন</h2>
+<form id="txnForm">
+<label class="full">ঋণ নির্বাচন করুন<select name="loanId" id="loanSelect" required></select></label>
+<label>লেনদেনের ধরন<select name="kind"><option value="repay">কিস্তি / টাকা ফেরত</option><option value="extra">অতিরিক্ত টাকা দেওয়া / নেওয়া</option><option value="interest">সুদ / চার্জ</option></select></label>
+<label>টাকার পরিমাণ (৳)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+<label>তারিখ<input name="date" type="date"></label>
+<label>বিবরণ<input name="note" placeholder="যেমন: প্রথম কিস্তি"></label>
+<button class="primary" type="submit">লেনদেন সংরক্ষণ করুন</button>
+</form>
+<p class="note">কিস্তি/ফেরত দিলে বাকি টাকা কমবে। অতিরিক্ত টাকা বা সুদ/চার্জ যোগ করলে বাকি টাকা বাড়বে। সুদের হিসাব এখানে হাতে যোগ করতে হবে।</p>
+</div></section>
+<p class="note">আপনার তথ্য এই ডিভাইসের ব্রাউজারে সংরক্ষিত থাকে। ব্রাউজারের ডেটা মুছে ফেললে তথ্য হারাতে পারে। নিয়মিত “ডেটা ব্যাকআপ” নিয়ে রাখুন।</p>
+</main>
+<script>
+const KEY='loanLedgerBanglaV1';
+let db=JSON.parse(localStorage.getItem(KEY)||'{"loans":[],"txns":[]}');
+const money=n=>'৳'+Number(n||0).toLocaleString('bn-BD',{maximumFractionDigits:2});
+const dateToday=()=>new Date().toISOString().slice(0,10);
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function balance(l){let b=Number(l.amount);for(const t of db.txns.filter(x=>x.loanId===l.id)){if(t.kind==='repay')b-=Number(t.amount);else b+=Number(t.amount)}return Math.max(0,b)}
+function loanName(id){return db.loans.find(l=>l.id===id)?.person||'মুছে ফেলা ঋণ'}
+function txnLabel(t){return t.kind==='repay'?'কিস্তি / ফেরত':t.kind==='extra'?'অতিরিক্ত টাকা':'সুদ / চার্জ'}
+function tableLoans(items){if(!items.length)return '<div class="empty">এখনো কোনো ঋণ যোগ করা হয়নি</div>';return `<table><thead><tr><th>ব্যক্তি</th><th>ধরন</th><th>মূল টাকা</th><th>বর্তমান বাকি</th><th>তারিখ</th><th>কাজ</th></tr></thead><tbody>${items.map(l=>`<tr><td><b>${esc(l.person)}</b><br><span class="muted">${esc(l.phone||'')}</span></td><td>${l.type==='lend'?'পাওনা':'দেনা'}</td><td>${money(l.amount)}</td><td><b>${money(balance(l))}</b></td><td>${l.date||'-'}</td><td><button class="danger small" onclick="deleteLoan('${l.id}')">মুছুন</button></td></tr>`).join('')}</tbody></table>`}
+function tableTxns(items){if(!items.length)return '<div class="empty">এখনো কোনো লেনদেন নেই</div>';return `<table><thead><tr><th>তারিখ</th><th>ব্যক্তি</th><th>ধরন</th><th>পরিমাণ</th><th>বিবরণ</th></tr></thead><tbody>${items.map(t=>`<tr><td>${t.date||'-'}</td><td>${esc(loanName(t.loanId))}</td><td>${txnLabel(t)}</td><td>${money(t.amount)}</td><td>${esc(t.note||'-')}</td></tr>`).join('')}</tbody></table>`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+let lent=db.loans.filter(l=>l.type==='lend').reduce((s,l)=>s+balance(l),0),borrow=db.loans.filter(l=>l.type==='borrow').reduce((s,l)=>s+balance(l),0);
+let received=db.txns.filter(t=>db.loans.find(l=>l.id===t.loanId)?.type==='lend'&&t.kind==='repay').reduce((s,t)=>s+Number(t.amount),0);
+let paid=db.txns.filter(t=>db.loans.find(l=>l.id===t.loanId)?.type==='borrow'&&t.kind==='repay').reduce((s,t)=>s+Number(t.amount),0);
+document.getElementById('lentTotal').textContent=money(lent);document.getElementById('borrowTotal').textContent=money(borrow);document.getElementById('receivedTotal').textContent=money(received);document.getElementById('paidTotal').textContent=money(paid);
+document.getElementById('loanTable').innerHTML=tableLoans(db.loans);document.getElementById('txnTable').innerHTML=tableTxns([...db.txns].reverse());
+document.getElementById('recentLoans').innerHTML=tableLoans([...db.loans].slice(-4).reverse());
+document.getElementById('recentTxns').innerHTML=tableTxns([...db.txns].slice(-5).reverse());
+document.getElementById('loanSelect').innerHTML=db.loans.length?db.loans.map(l=>`<option value="${l.id}">${esc(l.person)} (${l.type==='lend'?'পাওনা':'দেনা'}) · বাকি ${money(balance(l))}</option>`).join(''):'<option value="">আগে ঋণ যোগ করুন</option>';
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('main>section').forEach(s=>s.classList.add('hidden'));document.getElementById(b.dataset.tab).classList.remove('hidden')}));
+document.getElementById('loanForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);db.loans.push({id:crypto.randomUUID(),type:f.get('type'),person:f.get('person').trim(),phone:f.get('phone'),amount:Number(f.get('amount')),rate:Number(f.get('rate')||0),date:f.get('date')||dateToday(),note:f.get('note')});e.target.reset();e.target.elements.date.value=dateToday();save();alert('ঋণ সংরক্ষণ হয়েছে')});
+document.getElementById('txnForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target),l=db.loans.find(x=>x.id===f.get('loanId'));if(!l){alert('আগে ঋণ যোগ করুন');return}let amt=Number(f.get('amount'));if(f.get('kind')==='repay'&&amt>balance(l)){if(!confirm('লেনদেনের পরিমাণ বর্তমান বকেয়ার চেয়ে বেশি। তবুও যোগ করবেন?'))return}db.txns.push({id:crypto.randomUUID(),loanId:l.id,kind:f.get('kind'),amount:amt,date:f.get('date')||dateToday(),note:f.get('note')});e.target.reset();e.target.elements.date.value=dateToday();save();alert('লেনদেন সংরক্ষণ হয়েছে')});
+function deleteLoan(id){if(!confirm('এই ঋণ এবং এর সব লেনদেন মুছে ফেলবেন?'))return;db.loans=db.loans.filter(l=>l.id!==id);db.txns=db.txns.filter(t=>t.loanId!==id);save()}
+function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rin-hisab-backup.json';a.click();URL.revokeObjectURL(a.href)}
+document.querySelector('#loanForm [name=date]').value=dateToday();document.querySelector('#txnForm [name=date]').value=dateToday();render();
+</script></body></html>
